@@ -1,0 +1,338 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>보고서</title><style>
+*{font-family:'Noto Sans CJK KR','Noto Sans KR',sans-serif;font-size:16px;font-weight:400;font-style:normal}
+body{max-width:960px;margin:24px auto;padding:0 16px;line-height:1.6;color:#111;background:#fff}
+p{margin:10px 0} ul,ol{margin:6px 0;padding-left:24px}
+img,video{display:block;width:100%;border:1px solid #bbb} figure{margin:12px 0} figcaption{color:#111;margin-top:4px}
+table{border-collapse:collapse;margin:10px 0} th,td{border:1px solid #bbb;padding:4px 10px;text-align:left;vertical-align:top}
+a{color:#0645ad}
+</style></head><body>
+<p>Isaac Sim 5.1.0 ROS 2 튜토리얼 수행 보고서 (ROS 2 Clock, Driving TurtleBot using ROS 2 Messages)</p>
+<p>날짜: 2026-12-12</p>
+<p>환경</p>
+<ul>
+<li>노트북 (NVIDIA RTX 4060 Laptop GPU, 드라이버 580.178.04, Ubuntu)
+</li>
+<li>Isaac Sim 5.1.0 Full 앱 (Docker 컨테이너, 시작 로그 표기 5.1.0-rc.19), ROS 2 브리지 확장 isaacsim.ros2.bridge 4.12.4 (내장 ROS 2 Humble 라이브러리 사용)
+</li>
+<li>ROS 2 Humble (같은 컨테이너, RMW = rmw_fastrtps_cpp, ROS_DOMAIN_ID = 0)
+</li></ul>
+<p>대상 문서</p>
+<ol>
+<li>ROS 2 Clock: <a href="https://docs.isaacsim.omniverse.nvidia.com/5.1.0/ros2_tutorials/tutorial_ros2_clock.html" target="_blank">https://docs.isaacsim.omniverse.nvidia.com/5.1.0/ros2_tutorials/tutorial_ros2_clock.html</a>
+</li>
+<li>Driving TurtleBot using ROS 2 Messages: <a href="https://docs.isaacsim.omniverse.nvidia.com/5.1.0/ros2_tutorials/tutorial_ros2_drive_turtlebot.html" target="_blank">https://docs.isaacsim.omniverse.nvidia.com/5.1.0/ros2_tutorials/tutorial_ros2_drive_turtlebot.html</a>
+</li></ol>
+<p>방법</p>
+<ul>
+<li>문서의 단계를 순서대로 실제 Isaac Sim 창에서 수행했다.
+</li>
+<li>메뉴와 버튼(Window &gt; Graph Editors &gt; Action Graph, New Action Graph, Edit Action Graph, View &gt; Layout Nodes, Tools &gt; Robotics &gt; ROS 2 OmniGraphs &gt; Clock, OK)은 Isaac Sim 내장 UI 테스트 도구로 마우스 클릭했다.
+</li>
+<li>노드를 끌어다 놓고 선을 잇는 일과 Property 값 입력은 그래프 편집기와 Property 창이 쓰는 OmniGraph 편집 명령으로 같은 노드, 연결, 값을 넣었다.
+</li>
+<li>ROS 2 명령(ros2 topic echo, ros2 topic pub, ros2 param set, teleop 등)은 ROS 2 Humble을 source한 별도 터미널 프로세스에서 실행했고, 아래 출력은 모두 실제 출력을 옮긴 것이다.
+</li>
+<li>사진은 모두 Isaac Sim 창 전체(UI 포함)를 캡처한 것이다. RViz 사진 1장만 RViz 창의 시간 표시줄을 잘라 붙인 것이다.
+</li>
+<li>로봇 위치와 속도는 시뮬레이션 중 0.25초마다 base_link의 위치를 기록해서 계산했다.
+</li></ul>
+<p>튜토리얼 1. ROS 2 Clock</p>
+<p>시뮬레이션 시간을 /clock 토픽으로 보내고(Publisher), 밖에서 보낸 /clock을 받는(Subscriber) Action Graph를 만들었다.</p>
+<p>1) ROS 2 Clock Publisher 실행 (Running ROS 2 Clock Publisher)</p>
+<ol>
+<li>Window &gt; Graph Editors &gt; Action Graph를 열고 New Action Graph를 눌렀다 → /World/ActionGraph 생성
+</li>
+<li>노드 4개를 넣고 연결했다.
+<ul>
+<li>On Playback Tick의 Tick → ROS2 Publish Clock의 Exec In
+</li>
+<li>ROS2 Context의 Context → ROS2 Publish Clock의 Context
+</li>
+<li>Isaac Read Simulation Time의 Simulation Time → ROS2 Publish Clock의 Time Stamp
+</li></ul>
+</li></ol>
+<figure><img src="images/c01_new_action_graph.jpg" alt="New Action Graph 버튼"><figcaption>New Action Graph 버튼</figcaption></figure>
+<figure><img src="images/c02_clock_publisher_graph.jpg" alt="Clock Publisher 그래프"><figcaption>Clock Publisher 그래프</figcaption></figure>
+<ol start="3">
+<li>새 터미널에서 ros2 run rviz2 rviz2 실행. ros2 node list 출력은 /rviz, /transform_listener_impl_5db0a27c8ba0 이었다.
+</li>
+<li>시뮬레이션을 멈춘 상태에서 ros2 param set /rviz use_sim_time true 실행 → 출력: Set parameter successful
+<ul>
+<li>RViz 로그에 Detected time source change. Resetting RViz. 가 찍혔다.
+</li></ul>
+</li>
+<li>Isaac Sim에서 Play
+</li></ol>
+<p>결과: RViz 아래쪽 Time 표시줄이 문서 설명대로 바뀌었다.</p>
+<table><tr><th>시점</th><th>ROS Time</th><th>ROS Elapsed</th><th>Wall Time</th><th>Wall Elapsed</th></tr>
+<tr><td>use_sim_time 설정 전</td><td>1797003734.70</td><td>11.46</td><td>1797003734.73</td><td>11.46</td></tr>
+<tr><td>use_sim_time 설정 후 (정지 상태)</td><td>0.00</td><td>0.00</td><td>1797003739.72</td><td>3.10</td></tr>
+<tr><td>Play 후 (Isaac Sim 시뮬레이션 시간 9.0초)</td><td>9.00</td><td>8.92</td><td>1797003748.94</td><td>12.32</td></tr>
+</table>
+<ul>
+<li>설정 전에는 ROS Time이 Wall Time과 같고, 설정 후에는 0, Play 후에는 시뮬레이션 시간과 같았다.
+</li></ul>
+<figure><img src="images/c03_rviz_time_panel.jpg" alt="RViz Time 표시줄: 위부터 설정 전, use_sim_time 설정 후, Play 후"><figcaption>RViz Time 표시줄: 위부터 설정 전, use_sim_time 설정 후, Play 후</figcaption></figure>
+<p>같은 Play 중에 다른 터미널에서 확인한 출력:</p>
+<ul>
+<li>ros2 topic echo /clock --once (실행 시 시뮬레이션 시간 8.07초)
+<ul>
+<li>clock: sec: 8, nanosec: 900000464
+</li></ul>
+</li>
+<li>ros2 topic hz /clock (약 8초)
+<ul>
+<li>average rate: 59.959, 59.929, 59.931, 59.936 (min 0.016s, max 0.017~0.018s)
+</li>
+<li>시뮬레이션 한 프레임(60 Hz)마다 한 번씩 발행된다.
+</li></ul>
+</li>
+<li>ros2 topic info /clock
+<ul>
+<li>Type: rosgraph_msgs/msg/Clock, Publisher count: 1, Subscription count: 1 (구독자는 RViz)
+</li></ul>
+</li></ul>
+<p>2) 시스템 시간 발행 (Publishing System Time)</p>
+<ol>
+<li>새 Action Graph에 On Playback Tick, ROS2 Context, Isaac Read System Time, ROS2 Publish Clock을 넣고 System Time → Time Stamp로 연결
+</li>
+<li>Play 후 ros2 topic echo /clock --once, 바로 이어서 date +%s.%N 실행
+</li></ol>
+<figure><img src="images/c04_system_time_graph.jpg" alt="System Time 그래프 (Play 중)"><figcaption>System Time 그래프 (Play 중)</figcaption></figure>
+<p>결과</p>
+<ul>
+<li>/clock: sec: 1797003767, nanosec: 133970432 → 1797003767.134
+</li>
+<li>바로 뒤 date 출력: 1797003767.267 (차이 0.13초는 echo가 끝나고 date가 실행되기까지의 시간)
+</li>
+<li>이때 Isaac Sim 시뮬레이션 시간은 5.03초였다. 즉 /clock에 시뮬레이션 시간이 아니라 컴퓨터의 현재 시각(Unix 시간)이 실렸다.
+</li></ul>
+<p>3) ROS 2 Clock Subscriber 실행 (Running ROS 2 Clock Subscriber)</p>
+<ol>
+<li>새 Stage에서 Action Graph를 만들고 On Playback Tick, ROS2 Context, ROS2 Subscribe Clock을 넣어 Tick → Exec In, Context → Context로 연결
+</li>
+<li>Play 후 ROS2 Subscribe Clock 노드를 선택하고 Property에서 timeStamp 확인
+</li></ol>
+<figure><img src="images/c05_subscriber_timestamp_0.jpg" alt="Play 직후 timeStamp = 0"><figcaption>Play 직후 timeStamp = 0</figcaption></figure>
+<ol start="3">
+<li>새 터미널에서 문서의 명령을 실행했다.
+<ul>
+<li>명령: ros2 topic pub -t 1 /clock rosgraph_msgs/Clock "clock: { sec: 1, nanosec: 200000000 }"
+</li>
+<li>출력: publisher: beginning loop / publishing #1: rosgraph_msgs.msg.Clock(clock=builtin_interfaces.msg.Time(sec=1, nanosec=200000000))
+</li></ul>
+</li></ol>
+<figure><img src="images/c06_subscriber_timestamp_1_2.jpg" alt="메시지 1개를 받은 뒤 timeStamp = 1.2"><figcaption>메시지 1개를 받은 뒤 timeStamp = 1.2</figcaption></figure>
+<ol start="4">
+<li>sec과 nanosec을 바꿔서 한 번 더 보냈다 (값은 문서에 없어 직접 정함).
+<ul>
+<li>sec: 42, nanosec: 750000000 → 출력 publishing #1: ...Time(sec=42, nanosec=750000000)
+</li></ul>
+</li></ol>
+<figure><img src="images/c07_subscriber_timestamp_42_75.jpg" alt="timeStamp = 42.75"><figcaption>timeStamp = 42.75</figcaption></figure>
+<p>결과</p>
+<table><tr><th>보낸 메시지</th><th>ROS2 Subscribe Clock의 timeStamp</th></tr>
+<tr><td>없음 (Play 직후)</td><td>0.0</td></tr>
+<tr><td>sec 1, nanosec 200000000</td><td>1.2 (문서의 예상과 같음)</td></tr>
+<tr><td>sec 42, nanosec 750000000</td><td>42.75</td></tr>
+</table>
+<p>4) 메뉴로 그래프 만들기 (Graph Shortcut)</p>
+<ol>
+<li>새 Stage에서 Tools &gt; Robotics &gt; ROS 2 OmniGraphs &gt; Clock 클릭
+</li>
+<li>ROS2 Clock Graph 창에서 Graph Path 기본값 /Graph/ROS_Clock 그대로 OK
+</li></ol>
+<figure><img src="images/c08_shortcut_menu.jpg" alt="Tools &gt; Robotics &gt; ROS 2 OmniGraphs &gt; Clock"><figcaption>Tools &gt; Robotics &gt; ROS 2 OmniGraphs &gt; Clock</figcaption></figure>
+<figure><img src="images/c09_shortcut_popup.jpg" alt="ROS2 Clock Graph 창"><figcaption>ROS2 Clock Graph 창</figcaption></figure>
+<p>결과</p>
+<ul>
+<li>/Graph/ROS_Clock 그래프가 생겼다. 노드는 OnPlaybackTick, ReadSimTime(Isaac Read Simulation Time), PublishClock(ROS2 Publish Clock), Context(ROS2 Context)로 1)에서 직접 만든 그래프와 같은 4개였다.
+</li>
+<li>Play 후 ros2 topic echo /clock --once 출력: clock: sec: 60, nanosec: 3129
+<ul>
+<li>이때 Isaac Sim 타임라인 시간은 5.07초였다. 같은 실행에서 앞의 1)~3)에서 Play했던 시간이 더해진 값으로 보인다. 문서에 적힌 대로 Isaac Read Simulation Time은 기본이 단조 증가라 정지 후 다시 Play해도 0으로 돌아가지 않는다 (resetOnStop을 켜면 0부터 시작).
+</li></ul>
+</li></ul>
+<p>튜토리얼 2. Driving TurtleBot using ROS 2 Messages</p>
+<p>TurtleBot3 Burger에 Differential Controller와 Articulation Controller를 붙이고, ROS 2 Twist 메시지(/cmd_vel)로 움직였다.</p>
+<p>1) 준비 (Getting Started)</p>
+<p>문서는 리깅된 TurtleBot이나 URDF Import: Turtlebot 튜토리얼 결과를 준비물로 둔다. 같은 상태를 만들었다.</p>
+<ol>
+<li>새 Stage에 Simple Room(/World/simple_room)을 넣고, Isaac Sim 제공 자산 Robots/Turtlebot/Turtlebot3/turtlebot3_burger.usd를 /World/turtlebot3_burger로 원점에 넣었다.
+<ul>
+<li>원점은 방 가운데 테이블 위다 (Isaac Sim이 제공하는 완성 장면 turtlebot_tutorial.usd도 로봇이 같은 자리에 있음).
+</li></ul>
+</li>
+<li>문서의 Troubleshooting(로봇을 테이블이 아니라 바닥에 둘 것)대로 Translate를 (-2.6, -1.6, -0.77)로 바꿔 바닥에 내려놓았다.
+<ul>
+<li>바닥 높이 -0.77 m는 위에서 아래로 광선을 쏴서 확인했다. 테이블 윗면은 z ≈ 0이다.
+</li></ul>
+</li>
+<li>확인
+<ul>
+<li>Articulation Root API: /World/turtlebot3_burger (로봇 맨 위 prim)에 이미 있었다. base_footprint에는 없어서 옮길 필요가 없었다.
+</li>
+<li>바퀴 관절: /World/turtlebot3_burger/joints/wheel_left_joint, wheel_right_joint
+</li></ul>
+</li></ol>
+<figure><img src="images/t01_robot_on_table.jpg" alt="원점(테이블 위)에 놓인 TurtleBot3"><figcaption>원점(테이블 위)에 놓인 TurtleBot3</figcaption></figure>
+<figure><img src="images/t02_robot_on_floor.jpg" alt="바닥으로 옮긴 뒤: Translate (-2.6, -1.6, -0.77)"><figcaption>바닥으로 옮긴 뒤: Translate (-2.6, -1.6, -0.77)</figcaption></figure>
+<p>2) 그래프 만들기 (Building the Graph)</p>
+<ol>
+<li>Window &gt; Graph Editors &gt; Action Graph → 가운데 New Action Graph 아이콘 → /World/ActionGraph 생성
+</li>
+<li>아래 노드를 넣고 값을 입력했다.
+</li></ol>
+<table><tr><th>노드</th><th>입력한 값</th></tr>
+<tr><td>On Playback Tick</td><td>없음</td></tr>
+<tr><td>ROS2 Context</td><td>기본값 (Domain ID 0)</td></tr>
+<tr><td>ROS2 Subscribe Twist</td><td>topicName = /cmd_vel</td></tr>
+<tr><td>Scale To/From Stage Unit</td><td>없음</td></tr>
+<tr><td>Break 3-Vector (2개)</td><td>없음 (선속도용, 각속도용)</td></tr>
+<tr><td>Differential Controller</td><td>Max Angular Speed 1.0, Max Linear Speed 0.22, Wheel Distance 0.16, Wheel Radius 0.025</td></tr>
+<tr><td>Constant Token (2개)</td><td>wheel_left_joint, wheel_right_joint</td></tr>
+<tr><td>Make Array</td><td>arraySize 2, Array Type token[]</td></tr>
+<tr><td>Articulation Controller</td><td>targetPrim = /World/turtlebot3_burger</td></tr>
+</table>
+<ol start="3">
+<li>연결
+<ul>
+<li>On Playback Tick의 Tick → ROS2 Subscribe Twist, Differential Controller, Articulation Controller의 Exec In
+</li>
+<li>ROS2 Context → ROS2 Subscribe Twist의 Context
+</li>
+<li>Subscribe Twist의 Linear Velocity → Scale To/From Stage Unit → Break 3-Vector → X → Differential Controller의 Desired Linear Velocity
+</li>
+<li>Subscribe Twist의 Angular Velocity → Break 3-Vector → Z → Differential Controller의 Desired Angular Velocity
+</li>
+<li>Differential Controller의 Velocity Command → Articulation Controller의 Velocity Command
+</li>
+<li>Constant Token 2개 → Make Array의 input0, input1 → Articulation Controller의 Joint Names
+</li></ul>
+</li>
+<li>편집기 View &gt; Layout Nodes, View &gt; Frame All로 노드를 정리했다.
+</li></ol>
+<figure><img src="images/t03_new_action_graph.jpg" alt="New Action Graph"><figcaption>New Action Graph</figcaption></figure>
+<figure><img src="images/t04_turtlebot_graph.jpg" alt="완성한 TurtleBot 그래프"><figcaption>완성한 TurtleBot 그래프</figcaption></figure>
+<figure><img src="images/t05_subscribe_twist.jpg" alt="ROS2 Subscribe Twist: topicName = /cmd_vel"><figcaption>ROS2 Subscribe Twist: topicName = /cmd_vel</figcaption></figure>
+<figure><img src="images/t06_differential_controller.jpg" alt="Differential Controller 값"><figcaption>Differential Controller 값</figcaption></figure>
+<figure><img src="images/t07_articulation_controller.jpg" alt="Articulation Controller: targetPrim = /World/turtlebot3_burger"><figcaption>Articulation Controller: targetPrim = /World/turtlebot3_burger</figcaption></figure>
+![Make Array: token[], wheel_left_joint, wheel_right_joint](images/t08_make_array.jpg)
+<p>3) ROS 연결 확인 (Verifying ROS Connections)</p>
+<ol>
+<li>Play
+</li>
+<li>ros2 topic list 출력: /cmd_vel, /parameter_events, /rosout (문서의 예상과 같음)
+<ul>
+<li>ros2 topic info /cmd_vel 출력: Type: geometry_msgs/msg/Twist, Publisher count: 0, Subscription count: 1
+</li></ul>
+</li>
+<li>앞으로 가기: ros2 topic pub /cmd_vel geometry_msgs/Twist "{'linear': {'x': 0.2, 'y': 0.0, 'z': 0.0}, 'angular': {'x': 0.0, 'y': 0.0, 'z': 0.0}}"
+<ul>
+<li>출력: publisher: beginning loop 뒤로 publishing #1 ~ #13: geometry_msgs.msg.Twist(linear=geometry_msgs.msg.Vector3(x=0.2, y=0.0, z=0.0), angular=...(x=0.0, y=0.0, z=0.0)) 가 1초에 한 번씩 찍혔다.
+</li>
+<li>그래프 값: Subscribe Twist의 linearVelocity = (0.2, 0, 0), Differential Controller의 velocityCommand = [8.0, 8.0] rad/s (= 0.2 ÷ 0.025)
+</li></ul>
+</li>
+<li>멈추기: 같은 명령에서 x를 0.0으로 바꿔 실행 → publishing #1 ~ #7 (모두 0)
+<ul>
+<li>velocityCommand = [0.0, 0.0]
+</li></ul>
+</li></ol>
+<p>결과</p>
+<table><tr><th>명령</th><th>시뮬레이션 시간</th><th>base_link 위치 (x, y)</th><th>이동 거리</th><th>속도</th></tr>
+<tr><td>x = 0.2</td><td>6.0초</td><td>(-2.258, -1.605) → (-0.819, -1.622)</td><td>1.439 m</td><td>0.240 m/s, 방향 변화 0.13°</td></tr>
+<tr><td>x = 0.0</td><td>3.0초</td><td>(-0.629, -1.624) → (-0.629, -1.624)</td><td>0.000 m</td><td>정지</td></tr>
+</table>
+<figure><img src="images/t09_forward_moving.jpg" alt="/cmd_vel 0.2 m/s로 주행 중"><figcaption>/cmd_vel 0.2 m/s로 주행 중</figcaption></figure>
+<figure><img src="images/t10_stopped.jpg" alt="0을 보낸 뒤 정지"><figcaption>0을 보낸 뒤 정지</figcaption></figure>
+<p>영상: <a href="videos/turtlebot_forward_cmd_vel.mp4" target="_blank">ros2 topic pub /cmd_vel 0.2 m/s 직진 (6초)</a></p>
+<video src="videos/turtlebot_forward_cmd_vel.mp4" controls loop muted width="100%"></video>
+<ol start="5">
+<li>키보드로 조종: 문서대로 teleop 패키지를 설치하고(sudo apt-get install ros-humble-teleop-twist-keyboard, 컨테이너 안이라 sudo 없이 root로 실행) ros2 run teleop_twist_keyboard teleop_twist_keyboard 실행
+<ul>
+<li>시작 출력: This node takes keypresses from the keyboard and publishes them as Twist/TwistStamped messages. ... (키 안내 u i o / j k l / m , .) ... CTRL-C to quit, currently: speed 0.50 turn 1.00
+</li>
+<li>다른 터미널에서 ros2 topic echo /cmd_vel을 켜 두고 키를 눌렀다. 키 순서와 누른 시간은 문서에 없어 직접 정했다.
+</li></ul>
+</li></ol>
+<table><tr><th>키</th><th>시간</th><th>/cmd_vel (echo 출력)</th><th>움직임</th></tr>
+<tr><td>i</td><td>3.0초</td><td>linear.x 0.5</td><td>직진 0.778 m, 등속 구간 0.266 m/s</td></tr>
+<tr><td>j</td><td>1.2초</td><td>angular.z 1.0</td><td>제자리 좌회전 65.8° (위치 변화 0.018 m)</td></tr>
+<tr><td>i</td><td>3.0초</td><td>linear.x 0.5</td><td>직진 0.784 m</td></tr>
+<tr><td>l</td><td>1.2초</td><td>angular.z -1.0</td><td>제자리 우회전 66.0°</td></tr>
+<tr><td>i</td><td>2.5초</td><td>linear.x 0.5</td><td>직진 0.650 m</td></tr>
+<tr><td>k</td><td>1.6초</td><td>모두 0</td><td>정지 (0.001 m)</td></tr>
+</table>
+<ul>
+<li>전체: (-0.629, -1.624) → (1.136, -0.929), 13초 동안 경로 길이 약 2.2 m
+</li>
+<li>teleop의 기본 속도 0.5 m/s는 Differential Controller의 Max Linear Speed 0.22에서 잘렸다.
+</li>
+<li>마지막에 Ctrl+C로 teleop을 끄자 /cmd_vel에 0 메시지가 한 번 더 찍혔다 (echo에 받은 메시지는 모두 7개).
+</li></ul>
+<figure><img src="images/t11_teleop_end.jpg" alt="키보드 조종 끝 (정지)"><figcaption>키보드 조종 끝 (정지)</figcaption></figure>
+<p>영상: <a href="videos/turtlebot_teleop_keyboard.mp4" target="_blank">teleop_twist_keyboard로 직진 → 좌회전 → 직진 → 우회전 → 직진 → 정지 (13초)</a></p>
+<video src="videos/turtlebot_teleop_keyboard.mp4" controls loop muted width="100%"></video>
+<p>문서와 다른 점</p>
+<ul>
+<li>실행 방식
+<ul>
+<li>원격 데스크톱 화면에 Isaac Sim 창을 띄우면 화면 서버가 꺼져서, 지난번처럼 같은 Isaac Sim 전체 UI를 화면 밖에서 그려 캡처했다. 일부 사진 아래쪽 노란 경고(carb.windowing-glfw.plugin 등)는 이 실행 방식 때문이며 튜토리얼과 관계없다.
+</li>
+<li>ROS 2 터미널 명령은 Isaac Sim과 같은 Docker 컨테이너 안의 별도 프로세스로 실행했다 (ROS 2 Humble만 source한 셸).
+</li>
+<li>RViz는 컨테이너 안 가상 화면(Xvfb)에 띄우고 그 화면을 캡처했다. 이를 위해 xvfb, x11-apps, imagemagick을 컨테이너에 설치했다.
+</li>
+<li>컨테이너에 teleop_twist_keyboard가 없어 문서의 설치 단계대로 apt로 설치했다.
+</li>
+<li>영상은 물리 2스텝(1/60초 × 2)마다 창 전체를 캡처해 30 fps로 만들었다. 영상 속도 = 시뮬레이션 시간 속도다.
+</li></ul>
+</li>
+<li>자동화로 대신한 조작 (결과는 같음)
+<ul>
+<li>노드 끌어다 놓기, 선 잇기, Property 값 입력은 OmniGraph 편집 명령으로 했다.
+</li>
+<li>Articulation Controller의 Add Target 대화상자 대신 targetPrim 관계에 /World/turtlebot3_burger를 직접 넣었다.
+</li>
+<li>로봇 Translate는 Property 창이 쓰는 명령으로 입력했다.
+</li>
+<li>키보드 입력은 teleop이 실행된 가상 터미널에 정해진 시각에 키(i, j, l, k, Ctrl+C)를 보내서 했다.
+</li>
+<li>뷰포트 시점은 로봇이 잘 보이도록 명령으로 옮겼다.
+</li>
+<li>첫 그래프는 편집기에 노드가 겹쳐 보여, 창을 닫고 Edit Action Graph로 다시 연 뒤 Layout Nodes로 정리했다.
+</li></ul>
+</li>
+<li>준비 단계
+<ul>
+<li>URDF Import: Turtlebot 튜토리얼을 다시 하지 않고, 문서가 허용하는 리깅된 TurtleBot으로 Isaac Sim 제공 turtlebot3_burger.usd를 썼다. Physics Scene(/physicsScene)은 직접 추가했다.
+</li>
+<li>문서는 URDF를 가져오면 Articulation Root가 base_footprint에 있을 수 있다고 하지만, 제공 자산에는 처음부터 /World/turtlebot3_burger에 있었다.
+</li></ul>
+</li>
+<li>ROS 2 Clock 튜토리얼
+<ul>
+<li>문서는 Subscriber 부분에서만 새 Stage를 열지만, /clock 발행 그래프가 둘 이상 겹치지 않도록 System Time, Graph Shortcut 부분도 새 Stage에서 했다.
+</li>
+<li>Clock Subscriber의 두 번째 값(sec 42, nanosec 750000000)은 문서에 없어 직접 정했다.
+</li>
+<li>Graph Shortcut으로 만든 그래프의 /clock은 60.0초, 타임라인은 5.07초였다. 시뮬레이션 시간이 정지·재생을 넘어 계속 쌓이는 기본 동작 때문으로 보인다.
+</li></ul>
+</li>
+<li>TurtleBot 측정값
+<ul>
+<li>0.2 m/s를 보냈는데 실제 속도는 0.240 m/s, teleop(0.22 m/s로 제한)에서는 0.266 m/s로 명령보다 약 20% 빨랐다. 바퀴 각속도 명령은 문서의 Wheel Radius 0.025로 계산된 8.0 rad/s였다. 원인은 따로 확인하지 않았다.
+</li>
+<li>제자리 회전은 1.0 rad/s × 1.2초 = 68.8° 명령에 실제 65.8°, 66.0°로 거의 같았다.
+</li></ul>
+</li>
+<li>하지 않은 부분
+<ul>
+<li>여러 컴퓨터에서 쓸 때의 FASTRTPS_DEFAULT_PROFILES_FILE 설정 (한 컴퓨터에서 실행해서 필요 없음)
+</li>
+<li>Camera Helper, RTX Lidar Helper의 useSystemTime 설정 (문서에서 설명만 하는 부분)
+</li></ul>
+</li></ul>
+</body></html>
